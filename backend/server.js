@@ -14,7 +14,7 @@ try {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   
-  if (accountSid && !accountSid.includes('YOUR_NEW_') && authToken && !authToken.includes('YOUR_NEW_')) {
+  if (accountSid && authToken) {
     client = twilio(accountSid, authToken);
     console.log("✅ Twilio client initialized");
   } else {
@@ -36,7 +36,7 @@ app.post('/send-otp', async (req, res) => {
   const formattedPhone = phone.startsWith('+') ? phone : '+91' + phone.replace(/[^0-9]/g, '').slice(-10);
 
   if (!client) {
-    return res.status(500).json({ error: 'Twilio provider not configured. Please update .env in backend/ folder with real keys.' });
+    return res.status(500).json({ error: 'Twilio provider not configured. Please check server logs.' });
   }
 
   try {
