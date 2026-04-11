@@ -16,6 +16,22 @@ const TransportModule = () => {
   const [location, setLocation] = useState({ lat: 12.9716, lng: 77.5946 });
   const [address, setAddress] = useState('Selected Location');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageBase64, setImageBase64] = useState(null);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Image must be less than 5MB");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImageBase64(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,6 +45,8 @@ const TransportModule = () => {
         location: address,
         lat: location.lat,
         lng: location.lng,
+        imageUrl: imageBase64,
+        status: 'Active',
         createdAt: serverTimestamp(),
         module: 'transport'
       });
@@ -103,9 +121,16 @@ const TransportModule = () => {
 
           <div>
             <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>Upload Image</label>
-            <div className="glass-panel" style={{ borderStyle: 'dashed', borderWidth: '2px', padding: '32px', textAlign: 'center', cursor: 'pointer' }}>
-              <Camera size={32} color="var(--text-muted)" style={{ margin: '0 auto 8px' }} />
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Click to upload or drag and drop</p>
+            <div className="glass-panel" style={{ borderStyle: 'dashed', borderWidth: '2px', padding: '16px', textAlign: 'center', position: 'relative' }}>
+              <input type="file" accept="image/*" onChange={handleImageChange} style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', zIndex: 10 }} />
+              {imageBase64 ? (
+                <img src={imageBase64} alt="Preview" style={{ maxHeight: '150px', borderRadius: '8px', margin: '0 auto', display: 'block' }} />
+              ) : (
+                <>
+                  <Camera size={32} color="var(--text-muted)" style={{ margin: '0 auto 8px', display: 'block' }} />
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Click to upload or drag and drop</p>
+                </>
+              )}
             </div>
           </div>
 
