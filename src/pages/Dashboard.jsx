@@ -1,23 +1,72 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Bus, Lightbulb, Trash2, MapPin, AlertTriangle } from 'lucide-react';
+import { Bus, Lightbulb, ShieldAlert, MapPin, AlertTriangle, Activity } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const Dashboard = () => {
   const [locationPerm, setLocationPerm] = useState(null);
+  const [nearbyPotholes, setNearbyPotholes] = useState(null);
 
   useEffect(() => {
-    // Ask for location permission popup mockup
-    setTimeout(() => {
-      if (confirm('Seva Kendra would like to access your location to provide better tracking.')) {
-        setLocationPerm('granted');
-        toast.success('Location access granted.', { position: 'top-center' });
-      } else {
-        setLocationPerm('denied');
-        toast.warning('Location access denied. Manual entry required.', { position: 'top-center' });
-      }
-    }, 1000);
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          setLocationPerm('granted');
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          
+          try {
+            const response = await fetch(`http://127.0.0.1:8000/nearby-potholes?lat=${lat}&lng=${lng}`);
+            if (response.ok) {
+              const data = await response.json();
+              
+              // RED ZONE LOGIC: Calculate aggregate pothole counts
+              let totalPotholes = 0;
+              let overallSeverity = 'low';
+              let latestTimestamp = null;
+              
+              data.reports.forEach(r => {
+                 totalPotholes += r.pothole_count;
+                 if (r.severity === 'high') overallSeverity = 'high';
+                 else if (r.severity === 'moderate' && overallSeverity !== 'high') overallSeverity = 'moderate';
+                 
+                 if (!latestTimestamp || new Date(r.timestamp) > new Date(latestTimestamp)) {
+                    latestTimestamp = r.timestamp;
+                 }
+              });
+
+              let zoneColor = '#10b981'; // GREEN
+              let areaStatus = 'safe';
+              if (totalPotholes >= 20) {
+                 zoneColor = '#ef4444'; // RED
+                 areaStatus = 'danger';
+              } else if (totalPotholes >= 10) {
+                 zoneColor = '#f59e0b'; // YELLOW
+                 areaStatus = 'moderate';
+              }
+
+              // Store data for Map preparation 
+              setNearbyPotholes({
+                total: totalPotholes,
+                severity: overallSeverity,
+                area_status: areaStatus,
+                timestamp: latestTimestamp ? new Date(latestTimestamp).toLocaleTimeString() : 'N/A',
+                color: zoneColor,
+                lat,
+                lng
+              });
+            }
+          } catch (e) {
+            console.error("Failed to fetch nearby potholes", e);
+          }
+        },
+        () => {
+          setLocationPerm('denied');
+          toast.warning('Location access denied. Some features restricted.', { position: 'top-center' });
+        }
+      );
+    }
   }, []);
 
   const modules = [
@@ -36,11 +85,11 @@ const Dashboard = () => {
       color: 'linear-gradient(135deg, #f59e0b, #fbbf24)',
     },
     {
-      title: 'Dumping Issues',
-      description: 'Report illegal garbage dumping spots with upvote priorities.',
-      icon: <Trash2 size={48} />,
-      path: '/dumping',
-      color: 'linear-gradient(135deg, #ef4444, #f87171)',
+      title: 'Women Safety',
+      description: 'SOS Emergency, Dummy Cab tracking, and Safety assistance.',
+      icon: <ShieldAlert size={48} />,
+      path: '/women-safety',
+      color: 'linear-gradient(135deg, #ef4444, #b91c1c)',
     }
   ];
 
@@ -61,6 +110,32 @@ const Dashboard = () => {
           </div>
         )}
       </div>
+
+      {nearbyPotholes && (
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass-card" style={{ marginBottom: '32px', padding: '24px', borderLeft: `6px solid ${nearbyPotholes.color}` }}>
+          <h2 style={{ fontSize: '1.25rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Activity color={nearbyPotholes.color} /> Nearby Road Safety (500m)
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
+            <div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '4px' }}>Potholes Detected</p>
+              <h3 style={{ fontSize: '1.75rem', margin: 0, color: nearbyPotholes.color }}>{nearbyPotholes.total}</h3>
+            </div>
+            <div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '4px' }}>Avg Severity</p>
+              <h3 style={{ fontSize: '1.25rem', margin: 0, textTransform: 'capitalize', color: 'var(--text-main)' }}>{nearbyPotholes.severity}</h3>
+            </div>
+            <div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '4px' }}>Area Status</p>
+              <h3 style={{ fontSize: '1.25rem', margin: 0, textTransform: 'uppercase', color: nearbyPotholes.color }}>{nearbyPotholes.area_status}</h3>
+            </div>
+            <div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '4px' }}>Last Updated</p>
+              <h3 style={{ fontSize: '1.25rem', margin: 0, color: 'var(--text-main)' }}>{nearbyPotholes.timestamp}</h3>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
         {modules.map((mod, i) => (

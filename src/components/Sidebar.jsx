@@ -1,10 +1,38 @@
-import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Bus, Lightbulb, Trash2, MapPin, Activity, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Home, Bus, Lightbulb, MapPin, Activity, ShieldAlert, LogOut } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { auth, GOOGLE_MAPS_API_KEY } from '../firebase';
+import { signOut } from 'firebase/auth';
+import { toast } from 'react-toastify';
+import { useJsApiLoader, GoogleMap, Marker } from '@react-google-maps/api';
+
+const cityCoords = {
+  Bangalore: { lat: 12.9716, lng: 77.5946 },
+  Mysore: { lat: 12.2958, lng: 76.6394 },
+  Hubli: { lat: 15.3647, lng: 75.1240 },
+  Dharwad: { lat: 15.4589, lng: 75.0078 },
+  Goa: { lat: 15.2993, lng: 74.1240 },
+  Chennai: { lat: 13.0827, lng: 80.2707 },
+  Kerala: { lat: 10.8505, lng: 76.2711 },
+  Telangana: { lat: 18.1124, lng: 79.0193 },
+  Mumbai: { lat: 19.0760, lng: 72.8777 }
+};
+
+const libraries = ['places'];
 
 const Sidebar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isAdmin = location.pathname.includes('/admin');
+
+  const [activeCity, setActiveCity] = useState('Bangalore');
+
+  const { isLoaded } = useJsApiLoader({
+    id: 'google-map-script',
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
+    libraries
+  });
 
   const navItems = isAdmin ? [
     { name: 'Admin Dashboard', path: '/admin', icon: <ShieldAlert size={20} /> },
@@ -12,7 +40,7 @@ const Sidebar = () => {
     { name: 'Dashboard', path: '/dashboard', icon: <Home size={20} /> },
     { name: 'Transport System', path: '/transport', icon: <Bus size={20} /> },
     { name: 'Public Utilities', path: '/utilities', icon: <Lightbulb size={20} /> },
-    { name: 'Dumping Issues', path: '/dumping', icon: <Trash2 size={20} /> },
+    { name: 'Women Safety', path: '/women-safety', icon: <ShieldAlert size={20} /> },
   ];
 
   const cities = ['Bangalore', 'Mysore', 'Hubli', 'Dharwad', 'Goa', 'Chennai', 'Kerala', 'Telangana', 'Mumbai'];
@@ -55,7 +83,18 @@ const Sidebar = () => {
             </h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {cities.map(city => (
-                <span key={city} style={{ fontSize: '0.75rem', padding: '4px 8px', background: 'rgba(0,0,0,0.05)', borderRadius: '12px', color: 'var(--text-muted)' }}>
+                <span 
+                  key={city} 
+                  onClick={() => setActiveCity(city)}
+                  style={{ 
+                    cursor: 'pointer',
+                    fontSize: '0.75rem', 
+                    padding: '6px 10px', 
+                    background: activeCity === city ? 'var(--primary-color)' : 'rgba(0,0,0,0.05)', 
+                    color: activeCity === city ? '#fff' : 'var(--text-muted)',
+                    borderRadius: '12px', 
+                    transition: 'all 0.2s'
+                  }}>
                   {city}
                 </span>
               ))}
@@ -64,17 +103,59 @@ const Sidebar = () => {
             <div className="glass-card" style={{ marginTop: '20px', padding: '16px', position: 'relative', overflow: 'hidden' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <MapPin size={16} color="var(--primary-color)" />
-                <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Live Tracking</span>
+                <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Live Tracking: {activeCity}</span>
               </div>
-              <div style={{ height: '100px', background: '#e5e7eb', borderRadius: '8px', position: 'relative', overflow: 'hidden' }}>
-                {/* Dummy Map UI */}
-                <div style={{ position: 'absolute', inset: 0, opacity: 0.5, backgroundImage: 'radial-gradient(#9ca3af 1px, transparent 1px)', backgroundSize: '10px 10px' }} />
-                <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '12px', height: '12px', background: 'var(--primary-color)', borderRadius: '50%', boxShadow: '0 0 0 4px rgba(79, 70, 229, 0.3)' }} />
-                <motion.div animate={{ x: [0, 20, 0] }} transition={{ repeat: Infinity, duration: 2 }} style={{ position: 'absolute', top: '40%', left: '30%', width: '8px', height: '8px', background: 'var(--danger-color)', borderRadius: '50%' }} />
+              <div style={{ height: '120px', background: '#e5e7eb', borderRadius: '8px', position: 'relative', overflow: 'hidden' }}>
+                {isLoaded ? (
+                  <GoogleMap 
+                    mapContainerStyle={{ width: '100%', height: '100%' }} 
+                    center={cityCoords[activeCity]} 
+                    zoom={10} 
+                    options={{ disableDefaultUI: true, zoomControl: false, mapTypeControl: false, streetViewControl: false }}
+                  >
+                    <Marker position={cityCoords[activeCity]} />
+                  </GoogleMap>
+                ) : (
+                  <div style={{ position: 'absolute', inset: 0, opacity: 0.5, backgroundImage: 'radial-gradient(#9ca3af 1px, transparent 1px)', backgroundSize: '10px 10px' }} />
+                )}
               </div>
             </div>
           </div>
         )}
+
+        <button
+          onClick={async () => {
+            try {
+              await signOut(auth);
+              toast.success('Successfully logged out');
+              navigate('/');
+            } catch (error) {
+              toast.error('Logout failed: ' + error.message);
+            }
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '12px 16px',
+            marginTop: isAdmin ? 'auto' : '20px',
+            borderRadius: '8px',
+            fontWeight: 500,
+            background: 'transparent',
+            color: 'var(--danger-color)',
+            border: 'none',
+            cursor: 'pointer',
+            width: '100%',
+            textAlign: 'left',
+            transition: 'all 0.2s ease',
+          }}
+          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
+          onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+        >
+          <LogOut size={20} />
+          Logout
+        </button>
+
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import { motion } from 'framer-motion';
-import { Leaf } from 'lucide-react';
 
 const SplashScreen = () => {
   return (
@@ -46,7 +45,7 @@ const SplashScreen = () => {
             border: '1px solid var(--glass-border)'
           }}
         >
-          <Leaf size={64} />
+          <img src="/logo/logo1.jpeg" alt="Logo" style={{ width: '64px', height: '64px', objectFit: 'contain' }} />
         </motion.div>
         
         <motion.div style={{ textAlign: 'center' }}>
@@ -56,7 +55,7 @@ const SplashScreen = () => {
             transition={{ delay: 0.5, duration: 0.5 }}
             style={{ fontSize: '3.5rem', margin: 0, color: 'var(--primary-color)', fontWeight: 800, background: 'linear-gradient(135deg, var(--primary-color), var(--secondary-color))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}
           >
-            Seva Kendra
+            Twin City
           </motion.h1>
           <motion.p
             initial={{ opacity: 0 }}

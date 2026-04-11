@@ -1,38 +1,59 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Trash2, Camera, MapPin, ChevronUp } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { db } from '../firebase';
+import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, increment } from 'firebase/firestore';
+import LocationPicker from '../components/LocationPicker';
 
 const DumpingModule = () => {
   const [location, setLocation] = useState('');
+  const [coords, setCoords] = useState(null);
+  const [issues, setIssues] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [issues, setIssues] = useState([
-    { id: 1, location: 'Behind City Mall, MG Road', votes: 124, status: 'Pending', time: '2 hours ago' },
-    { id: 2, location: 'Empty Plot near Lake View', votes: 89, status: 'In Progress', time: '5 hours ago' },
-    { id: 3, location: 'Corner of 4th Street, Sector 2', votes: 42, status: 'Pending', time: '1 day ago' },
-  ]);
+  useEffect(() => {
+    const q = query(collection(db, 'dumping'), orderBy('votes', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setIssues(data);
+    });
+    return () => unsubscribe();
+  }, []);
 
-  const handleUpvote = (id) => {
-    setIssues(issues.map(issue => {
-      if (issue.id === id) {
-        return { ...issue, votes: issue.votes + 1 };
-      }
-      return issue;
-    }).sort((a, b) => b.votes - a.votes)); // Priority system: Sort by votes
+  const handleUpvote = async (id) => {
+    try {
+      const issueRef = doc(db, 'dumping', id);
+      await updateDoc(issueRef, {
+        votes: increment(1)
+      });
+    } catch (error) {
+      toast.error('Failed to upvote');
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success('Dumping spot reported! It is now open for community priority voting.');
-    const newIssue = {
-      id: Date.now(),
-      location: location || 'Current Location',
-      votes: 1,
-      status: 'Pending',
-      time: 'Just now'
-    };
-    setIssues([newIssue, ...issues].sort((a, b) => b.votes - a.votes));
-    setLocation('');
+    setIsSubmitting(true);
+    try {
+      await addDoc(collection(db, 'dumping'), {
+        location: location || 'Current Location',
+        lat: coords?.lat || null,
+        lng: coords?.lng || null,
+        votes: 1,
+        status: 'Pending',
+        createdAt: serverTimestamp(),
+      });
+      toast.success('Dumping spot reported! It is now open for community priority voting.');
+      setLocation('');
+    } catch (error) {
+      toast.error('Failed to report issue: ' + error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -57,15 +78,16 @@ const DumpingModule = () => {
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Upload evidence</p>
               </div>
             </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>Location</label>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input type="text" className="glass-input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Auto detecting..." />
-                <button type="button" className="glass-button-outline" title="Use current location"><MapPin size={18} /></button>
-              </div>
+            <div style={{ marginBottom: '16px' }}>
+              <LocationPicker 
+                onLocationSelect={(loc) => { 
+                  setLocation(loc.address); 
+                  setCoords({ lat: loc.lat, lng: loc.lng }); 
+                }} 
+              />
             </div>
-            <button type="submit" className="glass-button" style={{ marginTop: '8px', width: '100%', padding: '12px' }}>
-              Report Issue
+            <button type="submit" className="glass-button" disabled={isSubmitting} style={{ marginTop: '8px', width: '100%', padding: '12px', opacity: isSubmitting ? 0.7 : 1 }}>
+              {isSubmitting ? 'Reporting...' : 'Report Issue'}
             </button>
           </form>
         </div>
@@ -76,6 +98,8 @@ const DumpingModule = () => {
              <h2 style={{ fontSize: '1.5rem' }}>Community Priority Board</h2>
              <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Sorted by highest votes</span>
           </div>
+          
+          {issues.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No issues reported yet. Be the first to report!</p> : null}
           
           {issues.map((issue, i) => (
             <motion.div key={issue.id} initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.1 }}>
@@ -92,7 +116,7 @@ const DumpingModule = () => {
                 <div style={{ flex: 1 }}>
                   <h3 style={{ fontSize: '1.1rem', marginBottom: '8px' }}>Location: {issue.location}</h3>
                   <div style={{ display: 'flex', gap: '16px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                    <span>Reported {issue.time}</span>
+                    <span>Reported: {issue.createdAt ? new Date(issue.createdAt.toDate()).toLocaleString() : 'Just now'}</span>
                     <span style={{ 
                       color: issue.status === 'Pending' ? 'var(--warning-color)' : 'var(--primary-color)',
                       fontWeight: 600

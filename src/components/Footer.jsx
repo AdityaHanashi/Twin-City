@@ -2,12 +2,11 @@ const Footer = () => {
   return (
     <footer className="glass-panel" style={{ margin: '0 16px 16px', padding: '24px', textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'center', gap: '24px', marginBottom: '16px' }}>
-        <a href="#" style={{ color: 'var(--text-muted)' }}>Twitter</a>
-        <a href="#" style={{ color: 'var(--text-muted)' }}>Facebook</a>
-        <a href="#" style={{ color: 'var(--text-muted)' }}>Instagram</a>
-        <a href="#" style={{ color: 'var(--text-muted)' }}>LinkedIn</a>
+        <a href="#about" style={{ color: 'var(--text-muted)' }}>About Us: We aim to provide real-time smart transit solutions.</a>
+        <a href="#contact" style={{ color: 'var(--text-muted)' }}>Contact Us</a>
+        <a href="mailto:admin@twincity.com" style={{ color: 'var(--text-muted)' }}>Admin: admin@twincity.com</a>
       </div>
-      <p style={{ fontSize: '0.875rem' }}>&copy; {new Date().getFullYear()} Seva Kendra. All rights reserved.</p>
+      <p style={{ fontSize: '0.875rem' }}>&copy; {new Date().getFullYear()} Twin City Setup. All rights reserved.</p>
     </footer>
   );
 };

@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bus, MapPin, AlertCircle, Camera, CheckCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { db, GOOGLE_MAPS_API_KEY } from '../firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import LocationPicker from '../components/LocationPicker';
 
 const TransportModule = () => {
   const navigate = useNavigate();
@@ -10,11 +13,32 @@ const TransportModule = () => {
   const [issue, setIssue] = useState('Traffic');
   const [severity, setSeverity] = useState('Medium');
   const [description, setDescription] = useState('');
+  const [location, setLocation] = useState({ lat: 12.9716, lng: 77.5946 });
+  const [address, setAddress] = useState('Selected Location');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success('Transport delay reported successfully!');
-    navigate('/transport/track');
+    setIsSubmitting(true);
+    try {
+      await addDoc(collection(db, 'delays'), {
+        vehicle,
+        issue,
+        severity,
+        description,
+        location: address,
+        lat: location.lat,
+        lng: location.lng,
+        createdAt: serverTimestamp(),
+        module: 'transport'
+      });
+      toast.success('Transport delay reported successfully!');
+      navigate('/transport/track');
+    } catch (error) {
+      toast.error('Failed to report: ' + error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -46,7 +70,7 @@ const TransportModule = () => {
             <div>
               <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>Issue Type</label>
               <select className="glass-input" value={issue} onChange={(e) => setIssue(e.target.value)} required>
-                {['Traffic', 'Crowd', 'Road Block', 'Heavy Rain', 'Infrastructure'].map(i => <option key={i} value={i}>{i}</option>)}
+                {['Traffic', 'Crowd', 'Road Block', 'Heavy Rain'].map(i => <option key={i} value={i}>{i}</option>)}
               </select>
             </div>
           </div>
@@ -67,12 +91,13 @@ const TransportModule = () => {
                 ))}
               </div>
             </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>Location</label>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input type="text" className="glass-input" placeholder="Fetching location..." defaultValue="12.9716° N, 77.5946° E" />
-                <button type="button" className="glass-button-outline" title="Auto detect location"><MapPin size={18} /></button>
-              </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <LocationPicker
+                onLocationSelect={(loc) => {
+                  setAddress(loc.address);
+                  setLocation({ lat: loc.lat, lng: loc.lng });
+                }}
+              />
             </div>
           </div>
 
@@ -84,8 +109,8 @@ const TransportModule = () => {
             </div>
           </div>
 
-          <button type="submit" className="glass-button" style={{ width: '100%', padding: '16px', fontSize: '1.1rem' }}>
-            <CheckCircle size={20} /> Submit Report
+          <button type="submit" className="glass-button" disabled={isSubmitting} style={{ width: '100%', padding: '16px', fontSize: '1.1rem', opacity: isSubmitting ? 0.7 : 1 }}>
+            <CheckCircle size={20} /> {isSubmitting ? 'Submitting...' : 'Submit Report'}
           </button>
         </form>
       </div>
